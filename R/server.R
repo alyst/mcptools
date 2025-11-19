@@ -315,23 +315,17 @@ handle_http_request_message <- function(data) {
       list(tools = get_mcptools_tools_as_json())
     ))
   } else if (data$method == "tools/call") {
-    tool_name <- data$params$name
+    prepared <- append_tool_fn(data)
+    if (is_error(prepared)) {
+      return(prepared)
+    }
     if (
       !the$sessions_enabled ||
-        tool_name %in% c("list_r_sessions", "select_r_session") ||
+        prepared$tool@name %in% c("list_r_sessions", "select_r_session") ||
         !nanonext::stat(the$server_socket, "pipes")
     ) {
-      prepared <- append_tool_fn(data)
-      if (is_error(prepared)) {
-        return(prepared)
-      }
       return(execute_tool_call(prepared))
     } else {
-      prepared <- append_tool_fn(data)
-      if (is_error(prepared)) {
-        return(prepared)
-      }
-
       nanonext::send(the$server_socket, prepared, mode = "serial")
       response_raw <- nanonext::recv(the$server_socket, mode = "character")
       return(jsonlite::parse_json(response_raw))
