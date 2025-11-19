@@ -390,19 +390,26 @@ handle_message_from_client <- function(line) {
 
     cat_json(res)
   } else if (data$method == "tools/call") {
-    tool_name <- data$params$name
+    prepared <- append_tool_fn(data)
+    if (is_error(prepared)) {
+      cat_json(prepared)
+      return()
+    }
     if (
       !the$sessions_enabled ||
         # two tools provided by mcptools itself which must be executed in
         # the server rather than a session (#18)
-        tool_name %in% c("list_r_sessions", "select_r_session") ||
+        prepared$tool@name %in% c("list_r_sessions", "select_r_session") ||
         # when session handling is disabled, never forward to sessions
         # with no sessions available, just execute tools in the server (#36)
         !nanonext::stat(the$server_socket, "pipes")
     ) {
-      handle_request(data)
+      result <- execute_tool_call(prepared)
+      logcat(c("FROM SERVER: ", to_json(result)))
+      cat_json(result)
     } else {
-      result <- forward_request(data)
+      logcat(c("TO SESSION: ", jsonlite::toJSON(data)))
+      nanonext::send_aio(the$server_socket, prepared, mode = "serial")
     }
   } else if (is.null(data$id)) {
     # If there is no `id` in the request, then this is a notification and the
@@ -425,18 +432,6 @@ handle_message_from_session <- function(data) {
 
   # The response_text is already JSON, so we don't need to use cat_json()
   nanonext::write_stdout(data)
-}
-
-forward_request <- function(data) {
-  logcat(c("TO SESSION: ", jsonlite::toJSON(data)))
-
-  prepared <- append_tool_fn(data)
-
-  if (is_error(prepared)) {
-    return(prepared)
-  }
-
-  nanonext::send_aio(the$server_socket, prepared, mode = "serial")
 }
 
 # This process will be launched by the MCP client, so stdout/stderr aren't
@@ -505,19 +500,6 @@ check_not_interactive <- function(call = caller_env()) {
       call = call
     )
   }
-}
-
-handle_request <- function(data) {
-  prepared <- append_tool_fn(data)
-
-  if (is_error(prepared)) {
-    result <- prepared
-  } else {
-    result <- execute_tool_call(prepared)
-  }
-
-  logcat(c("FROM SERVER: ", to_json(result)))
-  cat_json(result)
 }
 
 get_tool_fn <- function(data) {
