@@ -520,12 +520,21 @@ handle_request <- function(data) {
   cat_json(result)
 }
 
-# the session needs access to the function called by the server; in addition
-# to the raw jsonrpc request, append the relevant R function if the request
-# is a `tools/call`
-append_tool_fn <- function(data) {
+get_tool_fn <- function(data) {
   if (!identical(data$method, "tools/call")) {
-    return(data)
+    return(jsonrpc_error(
+        data$id,
+        code = -32602,
+        message = glue("Invalid method {data$method}: 'tools/call' expected")
+      ))
+  }
+
+  if (!"name" %in% names(data$params)) {
+    return(jsonrpc_error(
+      data$id,
+      code = -32602,
+      message = "Invalid tools/call params: 'name' is missing"
+    ))
   }
 
   tool_name <- data$params$name
@@ -538,8 +547,19 @@ append_tool_fn <- function(data) {
     ))
   }
 
-  data$tool <- get_mcptools_tools()[[tool_name]]
-  data
+  get_mcptools_tools()[[tool_name]]
 }
 
+# the session needs access to the function called by the server; in addition
+# to the raw jsonrpc request, append the relevant R function if the request
+# is a `tools/call`
+append_tool_fn <- function(data) {
+  tool <- get_tool_fn(data)
+
+  if (is_error(tool)) {
+    return(tool)
+  }
+
+  c(data, list(tool = tool))
+}
 # nocov end
