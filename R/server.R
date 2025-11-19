@@ -222,17 +222,29 @@ handle_http_request <- function(req) {
     ))
   }
 
-  if (req$REQUEST_METHOD == "POST") {
-    return(handle_http_post(req))
-  } else if (req$REQUEST_METHOD == "GET") {
-    return(handle_http_get(req))
-  } else {
-    return(list(
-      status = 405L,
-      headers = list("Allow" = "GET, POST"),
-      body = "Method Not Allowed"
-    ))
-  }
+  res <- tryCatch({
+    if (req$REQUEST_METHOD == "POST") {
+      handle_http_post(req)
+    } else if (req$REQUEST_METHOD == "GET") {
+      handle_http_get(req)
+    } else {
+      list(
+        status = 405L,
+        headers = list("Allow" = "GET, POST"),
+        body = "Method Not Allowed"
+      )
+    }
+  },
+    error = function(e) {
+      cli::cli_alert_warning("Error handling HTTP request: {e$message} in call: {e$call}")
+      list(
+        status = 500L,
+        headers = list("Content-Type" = "application/json"),
+        body = to_json(list(error = e$message, call = as.character(e$call)))
+      )
+  })
+
+  return(res)
 }
 
 validate_origin <- function(req) {
