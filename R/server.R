@@ -208,7 +208,7 @@ mcp_server_http <- function(host = "127.0.0.1", port = 8080) {
   server <- httpuv::startServer(host = host, port = port, app = app)
   on.exit(httpuv::stopServer(server), add = TRUE)
 
-  cat(sprintf("MCP server listening on http://%s:%d\n", host, port))
+  cli::cli_inform("MCP server is listening on http://{host}:{port}")
 
   httpuv::service(Inf)
 }
