@@ -307,6 +307,8 @@ handle_http_notification_or_response <- function(data) {
 }
 
 handle_http_request_message <- function(data) {
+  cli::cli_inform("FROM CLIENT: {to_json(data)}")
+
   if (data$method == "initialize") {
     return(jsonrpc_response(data$id, capabilities()))
   } else if (data$method == "tools/list") {
@@ -324,8 +326,10 @@ handle_http_request_message <- function(data) {
         prepared$tool@name %in% c("list_r_sessions", "select_r_session") ||
         !nanonext::stat(the$server_socket, "pipes")
     ) {
+      cli::cli_inform("TO SERVER: {str(prepared)}")
       return(execute_tool_call(prepared))
     } else {
+      cli::cli_inform("TO SESSION: {str(prepared)}")
       nanonext::send(the$server_socket, prepared, mode = "serial")
       response_raw <- nanonext::recv(the$server_socket, mode = "character")
       return(jsonlite::parse_json(response_raw))
