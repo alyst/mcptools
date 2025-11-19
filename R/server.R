@@ -310,13 +310,13 @@ handle_http_request_message <- function(data) {
         !nanonext::stat(the$server_socket, "pipes")
     ) {
       prepared <- append_tool_fn(data)
-      if (inherits(prepared, "jsonrpc_error")) {
+      if (is_error(prepared)) {
         return(prepared)
       }
       return(execute_tool_call(prepared))
     } else {
       prepared <- append_tool_fn(data)
-      if (inherits(prepared, "jsonrpc_error")) {
+      if (is_error(prepared)) {
         return(prepared)
       }
 
@@ -325,9 +325,10 @@ handle_http_request_message <- function(data) {
       return(jsonlite::parse_json(response_raw))
     }
   } else {
-    return(jsonrpc_response(
+    return(jsonrpc_error(
       data$id,
-      error = list(code = -32601, message = "Method not found")
+      code = -32601,
+      message = glue("Method '{data$method}' not found")
     ))
   }
 }
@@ -419,7 +420,7 @@ forward_request <- function(data) {
 
   prepared <- append_tool_fn(data)
 
-  if (inherits(prepared, "jsonrpc_error")) {
+  if (is_error(prepared)) {
     return(prepared)
   }
 
@@ -497,7 +498,7 @@ check_not_interactive <- function(call = caller_env()) {
 handle_request <- function(data) {
   prepared <- append_tool_fn(data)
 
-  if (inherits(prepared, "jsonrpc_error")) {
+  if (is_error(prepared)) {
     result <- prepared
   } else {
     result <- execute_tool_call(prepared)
@@ -518,12 +519,10 @@ append_tool_fn <- function(data) {
   tool_name <- data$params$name
 
   if (!tool_name %in% names(get_mcptools_tools())) {
-    return(structure(
-      jsonrpc_response(
-        data$id,
-        error = list(code = -32601, message = "Method not found")
-      ),
-      class = "jsonrpc_error"
+    return(jsonrpc_error(
+      data$id,
+      code = -32601,
+      message = glue("Tool '{tool_name}' not found")
     ))
   }
 
