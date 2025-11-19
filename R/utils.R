@@ -21,7 +21,28 @@ named_list <- function(...) {
   res
 }
 
+jsonrpc_error <- function(id, code, message, data = NULL) {
+  structure(
+    jsonrpc_response(
+      id,
+      error = drop_nulls(list(
+        code = code,
+        message = message,
+        data = data
+      ))
+    ),
+    class = "jsonrpc_error"
+  )
+}
+
+is_error <- function(x) {
+  inherits(x, "jsonrpc_error")
+}
+
 to_json <- function(x, ...) {
+  if (is_error(x)) {
+    x <- unclass(x)
+  }
   jsonlite::toJSON(x, ..., auto_unbox = TRUE)
 }
 
